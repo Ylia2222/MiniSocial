@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block page_title %}Панель администратора{% endblock %}
+{% block body %}
+{% if can_manage_master_controls %}
+<section class="admin-card">
+  <h3>Регистрация</h3>
+  <form method="post" action="{{ url_for('toggle_registration') }}">
+    <input type="hidden" name="action" value="{{ 'off' if registration_enabled else 'on' }}" />
+    <button class="btn" type="submit">{{ 'Отключить' if registration_enabled else 'Включить' }} регистрацию</button>
+  </form>
+</section>
+<section class="admin-card">
+  <h3>Создать пользователя</h3>
+  <form class="admin-form" method="post" action="{{ url_for('create_user') }}">
+    <input name="username" placeholder="логин" required />
+    <input name="password" type="password" required />
+    <select name="role">
+      <option value="user">пользователь</option>
+      <option value="admin">администратор</option>
+    </select>
+    <button class="btn" type="submit">Создать</button>
+  </form>
+</section>
+{% endif %}
+<table class="admin-table">
+  <thead><tr><th>Пользователь</th><th>Роль</th><th>Статус</th><th>Действия</th></tr></thead>
+  <tbody>
+    {% for u in users %}
+    <tr>
+      <td>{{ u.username }}</td>
+      <td>
+        {% if u.role == 'master' %}
+          master
+        {% elif u.role == 'admin' %}
+          администратор
+        {% else %}
+          пользователь
+        {% endif %}
+      </td>
+      <td>{{ 'активен' if u.status == 'active' else 'в архиве' }}</td>
+      <td class="action-row">
+        {% if u.status == 'active' %}
+        <form method="post" action="{{ url_for('archive_user', user_id=u.id) }}"><button class="btn btn-soft" type="submit" data-confirm="Архивировать пользователя?">В архив</button></form>
+        {% else %}
+        <form method="post" action="{{ url_for('restore_user', user_id=u.id) }}"><button class="btn btn-soft" type="submit">Восстановить</button></form>
+        {% endif %}
+        <form method="post" action="{{ url_for('delete_user', user_id=u.id) }}"><button class="btn btn-danger" type="submit" data-confirm="Удалить пользователя навсегда?">Удалить</button></form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block page_title %}Лента{% endblock %}
+{% block body %}
+<nav class="tabs">
+  <a class="pill {{ 'active' if feed_type == 'newest' else '' }}" href="{{ url_for('feed_newest') }}">Новые</a>
+  <a class="pill {{ 'active' if feed_type == 'trending' else '' }}" href="{{ url_for('feed_trending') }}">В тренде</a>
+</nav>
+
+{% if current_user.id %}
+<button class="fab-create" type="button" id="openComposeModal" aria-label="Создать пост">+</button>
+<div class="compose-modal-overlay" id="composeModalOverlay" hidden></div>
+<section class="composer compose-modal" id="composeModal" hidden>
+  <div class="compose-modal-head">
+    <h3>Создать пост</h3>
+    <button class="btn btn-soft" type="button" id="closeComposeModal">Закрыть</button>
+  </div>
+  <form method="post" action="{{ url_for('create_post') }}" enctype="multipart/form-data" id="composeForm">
+    <textarea id="composeContent" name="content" maxlength="{{ MAX_POST_CONTENT_LENGTH }}" placeholder="Что у вас нового?" required></textarea>
+    <div class="compose-tools">
+      <button class="btn btn-soft" type="button" id="emojiToggle" aria-expanded="false">Эмодзи ▾</button>
+      <div class="emoji-picker" id="emojiPicker" hidden>
+        <emoji-picker id="composeEmojiPicker" locale="ru"></emoji-picker>
+      </div>
+    </div>
+    <button class="btn btn-soft" type="button" id="openComposePixelEditor">Нарисовать 8x8</button>
+    <div class="gallery-slots">
+      {% for i in range(MAX_IMAGES_PER_POST) %}
+      <div class="slot-card">
+        <input type="hidden" name="gallery_kind_{{ i }}" value="" />
+        <label class="file-slot">
+          <span>Файл {{ i + 1 }}</span>
+          <input type="file" name="gallery_file_{{ i }}" accept="image/*" />
+        </label>
+        <label class="file-slot">
+          <span>URL {{ i + 1 }}</span>
+          <input type="url" name="gallery_url_{{ i }}" placeholder="https://..." />
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+    <button class="btn" type="submit">Опубликовать</button>
+  </form>
+</section>
+{% else %}
+<section class="empty-state">
+  <p>Войдите в аккаунт, чтобы публиковать посты и ставить лайки.</p>
+</section>
+{% endif %}
+
+<section class="feed">
+  {% for post in posts %}
+  <article class="post">
+    <header class="post-head">
+      <strong class="author">
+        {% if post.author_state == 'deleted' %}
+          пользователь удален
+        {% elif post.author_state == 'archived' %}
+          архивный пользователь
+        {% else %}
+          {{ post.live_author_username or post.author_name_snapshot or 'неизвестно' }}
+        {% endif %}
+      </strong>
+      <time class="meta">{{ post.created_at }}</time>
+      {% if feed_type == 'trending' %}
+      <span class="score">Рейтинг: {{ post.trending_score }}</span>
+      {% endif %}
+    </header>
+    <p class="post-content">{{ post.content }}</p>
+    {% if post.gallery %}
+    <div class="gallery gallery-{{ post.gallery|length }}">
+      {% for image in post.gallery %}
+        {% if image.has_blob %}
+          <img src="{{ url_for('post_image', post_id=post.id, slot=image.position) }}" alt="post image" />
+        {% elif image.image_url %}
+          <img src="{{ image.image_url }}" referrerpolicy="no-referrer" alt="post image" />
+        {% endif %}
+      {% endfor %}
+    </div>
+    {% endif %}
+    <footer class="post-actions">
+      <span class="like-count" data-like-count>{{ post.likes }} лайков</span>
+      {% if current_user.id %}
+      <form class="like-form" method="post" action="{{ url_for('like_post', post_id=post.id) }}" data-liked="{{ 1 if post.liked_by_current_user else 0 }}">
+        <button class="btn btn-soft" type="submit" data-like-button>{{ 'Убрать лайк' if post.liked_by_current_user else 'Лайк' }}</button>
+      </form>
+      <form method="post" action="{{ url_for('delete_post', post_id=post.id) }}">
+        <button class="btn btn-danger" type="submit" data-confirm="Удалить этот пост?">Удалить</button>
+      </form>
+      {% endif %}
+    </footer>
+  </article>
+  {% endfor %}
+</section>
+{% endblock %}

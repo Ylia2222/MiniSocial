@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MiniSocial</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+    <script>
+      (function() {
+        var theme = localStorage.getItem("minisocial-theme") || "light";
+        if (theme === "dark") document.documentElement.classList.add("dark-mode");
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <h1>MiniSocial</h1>
+          <p>Пиши о важном.</p>
+        </div>
+
+        <nav class="nav-stack">
+          <a class="nav-link" href="{{ url_for('feed_newest') }}">Лента</a>
+          {% if current_user.id %}
+            {% if current_user.role in ['admin', 'master'] %}
+              <a class="nav-link" href="{{ url_for('admin') }}">Админка</a>
+            {% endif %}
+          {% else %}
+            <a class="nav-link" href="{{ url_for('login') }}">Вход</a>
+            <a class="nav-link" href="{{ url_for('register') }}">Регистрация</a>
+          {% endif %}
+        </nav>
+
+        <div class="sidebar-footer">
+          {% if current_user.id %}
+            <div class="profile-chip">
+              {% if current_user.id %}
+                <img class="avatar-chip" src="{{ url_for('user_avatar', user_id=current_user.id) }}" alt="Аватар" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
+                <div class="avatar-dot" style="display:none;"></div>
+              {% endif %}
+              <div>
+                <strong>@{{ current_user.username }}</strong>
+                <p>{{ current_user.role }}</p>
+              </div>
+            </div>
+            <button class="btn btn-soft" type="button" id="openAvatarEditor">Аватар 8x8</button>
+            <form id="avatar-upload-form" method="post" action="{{ url_for('upload_avatar') }}" enctype="multipart/form-data" hidden>
+              <input id="avatar-upload-input" type="file" name="avatar" accept="image/png" />
+            </form>
+            <form method="post" action="{{ url_for('logout') }}">
+              <button class="btn btn-soft" type="submit">Выйти</button>
+            </form>
+          {% endif %}
+          <button id="themeToggle" class="btn btn-soft" type="button" role="switch" aria-checked="false">Сменить тему</button>
+        </div>
+      </aside>
+      <main class="content">
+        <header class="page-head">
+          <h2>{% block page_title %}Главная{% endblock %}</h2>
+        </header>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <ul class="flash-list">
+            {% for category, msg in messages %}
+              <li class="flash {{ category }}">{{ msg }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      {% endwith %}
+      {% block body %}{% endblock %}
+      </main>
+    </div>
+    <div class="pixel-modal-overlay" id="pixelModalOverlay" hidden></div>
+    <section class="pixel-modal" id="pixelModal" hidden>
+      <div class="compose-modal-head">
+        <h3>Пиксель-редактор 8x8</h3>
+        <button class="btn btn-soft" type="button" id="pixelClose">Закрыть</button>
+      </div>
+      <div class="draw-actions">
+        <input type="color" id="pixelColor" value="#4f7cff" />
+        <button class="btn btn-soft" type="button" id="pixelEraser">Ластик</button>
+        <button class="btn btn-soft" type="button" id="pixelClear">Очистить</button>
+        <button class="btn" type="button" id="pixelSave">Сохранить</button>
+      </div>
+      <canvas id="pixelCanvas" width="256" height="256"></canvas>
+    </section>
+    <script type="module" src="{{ url_for('static', filename='emoji-wc.js') }}"></script>
+    <script src="{{ url_for('static', filename='pixel-editor.js') }}"></script>
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+  </body>
+</html>
