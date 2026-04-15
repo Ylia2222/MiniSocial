@@ -5,7 +5,7 @@ from datetime import datetime
 from flask import flash, redirect, render_template, request, session, url_for
 from werkzeug.security import generate_password_hash
 
-from minisocial.auth import admin_or_master_required, master_required
+from minisocial.auth import admin_or_master_required, get_current_user, master_required
 from minisocial.config import USERNAME_PATTERN
 from minisocial.db import get_db_connection
 from minisocial.services.feed import count_master_accounts
@@ -46,6 +46,7 @@ def register_routes(app):
     @app.get("/admin")
     @admin_or_master_required
     def admin():
+        current_user = get_current_user()
         with get_db_connection(app.config["DATABASE_PATH"]) as conn:
             setting = conn.execute(
                 "SELECT value FROM app_settings WHERE key = 'registration_enabled'"
@@ -55,13 +56,16 @@ def register_routes(app):
             "admin.html",
             users=users,
             registration_enabled=(setting and setting["value"] == "1"),
-            can_manage_master_controls=session.get("role") == "master",
+            can_manage_master_controls=(current_user and current_user["role"] == "master"),
         )
 
     @app.post("/admin/toggle-registration")
     @master_required
     def toggle_registration():
         action = request.form.get("action", "")
+        if action not in {"on", "off"}:
+            flash("Некорректная команда переключения регистрации.", "error")
+            return redirect(url_for("admin"))
         value = "1" if action == "on" else "0"
         with get_db_connection(app.config["DATABASE_PATH"]) as conn:
             conn.execute(
@@ -105,7 +109,8 @@ def register_routes(app):
     @app.post("/admin/users/<int:user_id>/archive")
     @admin_or_master_required
     def archive_user(user_id: int):
-        actor = {"id": session["user_id"], "role": session["role"]}
+        current_user = get_current_user()
+        actor = {"id": current_user["id"], "role": current_user["role"]}
         with get_db_connection(app.config["DATABASE_PATH"]) as conn:
             target = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
             if not _can_manage_actor(actor, target):
@@ -132,7 +137,8 @@ def register_routes(app):
     @app.post("/admin/users/<int:user_id>/restore")
     @admin_or_master_required
     def restore_user(user_id: int):
-        actor = {"id": session["user_id"], "role": session["role"]}
+        current_user = get_current_user()
+        actor = {"id": current_user["id"], "role": current_user["role"]}
         with get_db_connection(app.config["DATABASE_PATH"]) as conn:
             target = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
             if not _can_manage_actor(actor, target):
@@ -156,14 +162,15 @@ def register_routes(app):
     @app.post("/admin/users/<int:user_id>/delete")
     @admin_or_master_required
     def delete_user(user_id: int):
-        if session.get("role") != "master":
+        current_user = get_current_user()
+        if current_user["role"] != "master":
             flash("Только master может удалять пользователей навсегда.", "error")
             return redirect(url_for("admin"))
         with get_db_connection(app.config["DATABASE_PATH"]) as conn:
             target = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
             if not target:
                 return redirect(url_for("admin"))
-            if target["id"] == session["user_id"] or target["role"] == "master":
+            if target["id"] == current_user["id"] or target["role"] == "master":
                 flash("Нельзя удалить этот аккаунт.", "error")
                 return redirect(url_for("admin"))
             conn.execute(

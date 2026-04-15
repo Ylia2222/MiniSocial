@@ -26,12 +26,19 @@ def create_app() -> Flask:
 
     with app.app_context():
         init_db(app)
-        if not app.config.get("SKIP_AUTO_DEMO_SEED"):
+        should_auto_seed = app.config.get("AUTO_DEMO_SEED", False)
+        if app.config.get("SKIP_AUTO_DEMO_SEED", False):
+            should_auto_seed = False
+        if should_auto_seed:
             try:
                 from seed_demo import run_demo_seed
 
                 run_demo_seed(app, auto=True)
-            except Exception:
-                pass
+            except Exception as exc:
+                app.logger.exception("Auto demo seed failed during app initialization.")
+                raise RuntimeError(
+                    "Auto demo seed failed during app initialization. "
+                    "Check logs and disable MINISOCIAL_AUTO_DEMO_SEED if needed."
+                ) from exc
 
     return app

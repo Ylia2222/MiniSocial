@@ -57,5 +57,8 @@ def build_flask_config() -> dict:
         "REGISTRATION_ENABLED_DEFAULT": env_truthy("REGISTRATION_ENABLED_DEFAULT", True),
         "MASTER_ADMIN_USERNAME": master_username,
         "MASTER_ADMIN_PASSWORD": master_password,
+        # Safety-first: demo seed is disabled unless explicitly enabled.
+        "AUTO_DEMO_SEED": env_truthy("MINISOCIAL_AUTO_DEMO_SEED", False),
+        # Backward compatibility for existing environments.
         "SKIP_AUTO_DEMO_SEED": env_truthy("MINISOCIAL_SKIP_AUTO_DEMO_SEED", False),
     }
